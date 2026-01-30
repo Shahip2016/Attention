@@ -62,6 +62,9 @@ class MultiHeadAttention(nn.Module):
         return torch.matmul(p_attn, value), p_attn
 
     def forward(self, query: torch.Tensor, key: torch.Tensor, value: torch.Tensor, mask: Optional[torch.Tensor] = None):
+        """
+        Implements multi-head attention forward pass.
+        """
         if mask is not None:
             # Same mask applied to all h heads.
             mask = mask.unsqueeze(1)
@@ -71,7 +74,7 @@ class MultiHeadAttention(nn.Module):
         # 1) Do all the linear projections in batch from d_model => h x d_k
         query = self.w_q(query).view(nbatches, -1, self.h, self.d_k).transpose(1, 2)
         key = self.w_k(key).view(nbatches, -1, self.h, self.d_k).transpose(1, 2)
-        value = self.w_v(query if value is None else value).view(nbatches, -1, self.h, self.d_k).transpose(1, 2) # small bug fix if value is none, though unlikely here
+        value = self.w_v(value).view(nbatches, -1, self.h, self.d_k).transpose(1, 2)
         
         # 2) Apply attention on all the projected vectors in batch.
         x, self.attn = self.attention(query, key, value, mask=mask)
