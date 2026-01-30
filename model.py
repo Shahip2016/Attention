@@ -1,8 +1,17 @@
 import torch
 import torch.nn as nn
 import copy
-from typing import Optional
+from typing import Optional, NamedTuple
 from components import PositionalEncoding, MultiHeadAttention, PositionwiseFeedForward, EncoderLayer, DecoderLayer, LayerNorm
+
+class TransformerConfig(NamedTuple):
+    src_vocab: int
+    tgt_vocab: int
+    N: int = 6
+    d_model: int = 512
+    d_ff: int = 2048
+    h: int = 8
+    dropout: float = 0.1
 
 def clones(module, N):
     """Produce N identical layers."""
@@ -62,19 +71,19 @@ class Generator(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return torch.log_softmax(self.proj(x), dim=-1)
 
-def make_model(src_vocab: int, tgt_vocab: int, N: int = 6, d_model: int = 512, d_ff: int = 2048, h: int = 8, dropout: float = 0.1):
-    """Helper: Construct a model from hyperparameters."""
+def make_model(config: TransformerConfig):
+    """Helper: Construct a model from a configuration object."""
     c = copy.deepcopy
-    attn = MultiHeadAttention(d_model, h)
-    ff = PositionwiseFeedForward(d_model, d_ff, dropout)
-    position = PositionalEncoding(d_model, dropout)
+    attn = MultiHeadAttention(config.d_model, config.h)
+    ff = PositionwiseFeedForward(config.d_model, config.d_ff, config.dropout)
+    position = PositionalEncoding(config.d_model, config.dropout)
     
     model = Transformer(
-        Encoder(EncoderLayer(d_model, c(attn), c(ff), dropout), N),
-        Decoder(DecoderLayer(d_model, c(attn), c(attn), c(ff), dropout), N),
-        nn.Sequential(nn.Embedding(src_vocab, d_model), c(position)),
-        nn.Sequential(nn.Embedding(tgt_vocab, d_model), c(position)),
-        Generator(d_model, tgt_vocab)
+        Encoder(EncoderLayer(config.d_model, c(attn), c(ff), config.dropout), config.N),
+        Decoder(DecoderLayer(config.d_model, c(attn), c(attn), c(ff), config.dropout), config.N),
+        nn.Sequential(nn.Embedding(config.src_vocab, config.d_model), c(position)),
+        nn.Sequential(nn.Embedding(config.tgt_vocab, config.d_model), c(position)),
+        Generator(config.d_model, config.tgt_vocab)
     )
 
     # Initialize parameters with Glorot / fan_avg.
